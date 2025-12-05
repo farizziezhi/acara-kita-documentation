@@ -2,25 +2,29 @@ openapi: 3.0.0
 info:
   title: AcaraKita API
   description: |
-    Dokumentasi API lengkap untuk aplikasi AcaraKita.
+    Dokumentasi API lengkap untuk aplikasi AcaraKita - platform manajemen event pribadi.
 
-    API ini menyediakan fitur untuk manajemen event, profil pengguna, dashboard
+    API ini menyediakan fitur untuk manajemen event, profil pengguna, dashboard statistik, prakiraan cuaca, informasi hari libur nasional, serta rekomendasi event menarik di Indonesia. 
+    Semua endpoint yang memerlukan autentikasi menggunakan JWT (JSON Web Token) yang dikirim melalui header Authorization.
 
-    **Fitur Utama:**
-    *   Autentikasi User (JWT)
-    *   Manajemen Event (CRUD)
-    *   Profil Pengguna
-    *   Dashboard Statistik
-    *   GraphQL Support
-    
-    **Pembuat:**
-    * Muh. Farizzi
-    * Made Bagas Mardiana
-    * Muhammad Rizki
-    * Kavrian Syah
-    * Neneng Eka Arya Komala
+    Fitur Utama:
+    - Autentikasi User dengan JWT
+    - Manajemen Event
+    - Profil Pengguna
+    - Dashboard Statistik (Event hari ini, minggu ini, total)
+    - Prakiraan Cuaca berdasarkan tanggal dan lokasi
+    - Informasi Hari Libur Nasional Indonesia
+    - Rekomendasi Event Menarik di Indonesia
+    - GraphQL Support untuk query event dengan filter
+
+    Pembuat:
+    - Muh. Farizzi
+    - Made Bagas Mardiana
+    - Muhammad Rizki
+    - Kavrian Syah
+    - Neneng Eka Arya Komala
   version: 1.0.0
-  
+
 servers:
   - url: http://localhost:3333
     description: Development Server
@@ -148,6 +152,145 @@ components:
         total_events:
           type: integer
           example: 15
+
+    WeatherForecast:
+      type: object
+      properties:
+        temp_c:
+          type: number
+          example: 30.5
+        condition:
+          type: object
+          properties:
+            text:
+              type: string
+              example: 'Sunny'
+            icon:
+              type: string
+              example: '//cdn.weatherapi.com/weather/64x64/day/113.png'
+        date:
+          type: string
+          example: '2024-12-25'
+        hourly:
+          type: array
+          items:
+            type: object
+          description: 'Data cuaca per jam'
+
+    CurrentWeather:
+      type: object
+      properties:
+        temp_c:
+          type: number
+          example: 30.5
+        condition:
+          type: object
+          properties:
+            text:
+              type: string
+              example: 'Sunny'
+            icon:
+              type: string
+              example: '//cdn.weatherapi.com/weather/64x64/day/113.png'
+        humidity:
+          type: integer
+          example: 75
+        wind_kph:
+          type: number
+          example: 10.5
+        city:
+          type: string
+          example: 'Palu'
+        local_time:
+          type: string
+          example: '2024-12-25 10:00'
+
+    Holiday:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+          example: '2024-12-25'
+        localName:
+          type: string
+          example: 'Hari Raya Natal'
+        name:
+          type: string
+          example: 'Christmas Day'
+        countryCode:
+          type: string
+          example: 'ID'
+        fixed:
+          type: boolean
+          example: true
+        global:
+          type: boolean
+          example: true
+        counties:
+          type: array
+          items:
+            type: string
+          nullable: true
+        launchYear:
+          type: integer
+          nullable: true
+        types:
+          type: array
+          items:
+            type: string
+          example: ['Public']
+
+    Recommendation:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 'Music Concert'
+        date:
+          type: object
+          properties:
+            start_date:
+              type: string
+              example: 'Dec 30'
+            when:
+              type: string
+              example: 'Sat, Dec 30, 7 PM'
+        address:
+          type: array
+          items:
+            type: string
+          example: ['Jakarta Convention Center', 'Jakarta']
+        link:
+          type: string
+          example: 'https://google.com/...'
+        thumbnail:
+          type: string
+          example: 'https://...'
+        description:
+          type: string
+          example: 'Event description...'
+        image:
+          type: string
+          example: 'https://...'
+        ticket_info:
+          type: array
+          items:
+            type: object
+        venue:
+          type: object
+          properties:
+            name:
+              type: string
+            link:
+              type: string
+        event_location_map:
+          type: object
+          properties:
+            image:
+              type: string
+            link:
+              type: string
 
 paths:
   /auth/register:
@@ -868,6 +1011,204 @@ paths:
                   message:
                     type: string
                     example: 'Gagal mengubah password'
+
+  /api/weather:
+    get:
+      summary: Lihat Prakiraan Cuaca
+      description: Mendapatkan data prakiraan cuaca untuk lokasi dan tanggal tertentu.
+      tags:
+        - Weather
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: date
+          schema:
+            type: string
+            format: date
+          required: true
+          description: Date for forecast (YYYY-MM-DD)
+        - in: query
+          name: city
+          schema:
+            type: string
+          required: false
+          description: City name (default Palu)
+      responses:
+        '200':
+          description: Berhasil mendapatkan data cuaca
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeatherForecast'
+        '400':
+          description: Parameter tanggal tidak valid
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Tanggal diperlukan'
+        '401':
+          description: Unauthorized - Token diperlukan atau token salah
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Token diperlukan'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Internal server error'
+
+  /api/weather/current:
+    get:
+      summary: Lihat Cuaca Saat Ini
+      description: Mendapatkan informasi kondisi cuaca terkini di kota yang ditentukan.
+      tags:
+        - Weather
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: city
+          schema:
+            type: string
+          required: false
+          description: City name (default Palu)
+      responses:
+        '200':
+          description: Berhasil mendapatkan cuaca saat ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentWeather'
+        '401':
+          description: Unauthorized - Token diperlukan atau token salah
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Token diperlukan'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Internal server error'
+
+  /api/holidays:
+    get:
+      summary: Lihat Hari Libur
+      description: Mengambil daftar hari libur nasional berdasarkan tahun dan kode negara.
+      tags:
+        - Holidays
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: year
+          schema:
+            type: integer
+          required: false
+          description: Year (default current year)
+        - in: query
+          name: month
+          schema:
+            type: integer
+          required: false
+          description: Month 1-12 (default current month)
+        - in: query
+          name: country
+          schema:
+            type: string
+          required: false
+          description: Country Code (default ID)
+      responses:
+        '200':
+          description: Berhasil mendapatkan hari libur
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Holiday'
+        '401':
+          description: Unauthorized - Token diperlukan atau token salah
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Token diperlukan'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Internal server error'
+
+  /api/recommendations:
+    get:
+      summary: Lihat Rekomendasi Event
+      description: Mendapatkan rekomendasi event menarik yang sedang berlangsung atau akan datang di Indonesia.
+      tags:
+        - Recommendations
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Berhasil mendapatkan rekomendasi event
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Recommendation'
+        '401':
+          description: Unauthorized - Token diperlukan atau token salah
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Token diperlukan'
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: 'Internal server error'
 
   /api/graphql:
     post:
