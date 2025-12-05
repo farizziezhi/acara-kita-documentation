@@ -834,6 +834,7 @@ paths:
                   example: '2000-05-29'
                 phone:
                   type: string
+                  minLength: 10
                   example: '+6213456789'
                 address:
                   type: string
